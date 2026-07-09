@@ -125,9 +125,10 @@ result = agent.run(
 )
 print(result)
 
-# Follow-up conversation (uses memory)
+# Follow-up conversation (reset=False keeps memory from the previous run)
 result = agent.run(
-    'Actually, make it a 5-day trip and I need accommodations for 2 people.'
+    'Actually, make it a 5-day trip and I need accommodations for 2 people.',
+    reset=False,
 )
 print(result)
 ```
@@ -345,7 +346,8 @@ while True:
     if user_input.lower() in ['quit', 'exit']:
         break
 
-    response = agent.run(user_input)
+    # reset=False so each turn builds on the conversation so far
+    response = agent.run(user_input, reset=False)
     print(f"Agent: {response}")
 ```
 

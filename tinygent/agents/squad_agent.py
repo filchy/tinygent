@@ -254,27 +254,35 @@ class TinySquadAgent(TinyBaseAgent):
 
     @tiny_trace('agent_run')
     async def _run_agent(
-        self, input_text: str, run_id: str
+        self, input_text: str | None, run_id: str
     ) -> AsyncGenerator[str, None]:
         set_tiny_attributes(
             {
                 'agent.type': 'squad',
                 'agent.run_id': run_id,
-                'agent.input_text': input_text,
                 'agent.squad_size': len(self._squad),
                 'agent.squad_members': ','.join(
                     f'{member.name} - {member.description}' for member in self._squad
                 ),
+                **({'agent.input_text': input_text} if input_text else {}),
             }
         )
-        logger.debug('Running agent with task: %s', input_text)
+
+        if input_text is not None:
+            self.memory.save_context(TinyHumanMessage(content=input_text))
+
+        user_query = self.memory.get_last_msg_by_type(TinyHumanMessage)
+
+        if user_query is None:
+            raise ValueError('Missing user query.')
+
+        logger.debug('Running agent with task: %s', user_query.content)
 
         final_answer = ''
-        self.memory.save_context(TinyHumanMessage(content=input_text))
 
         try:
             classification_result = await self._classify_query(
-                run_id=run_id, input_text=input_text
+                run_id=run_id, input_text=user_query.content
             )
             selected_member = self._get_squad_member(
                 classification_result.selected_member
@@ -326,14 +334,14 @@ class TinySquadAgent(TinyBaseAgent):
 
     def run(
         self,
-        input_text: str,
+        input_text: str | None = None,
         *,
+        history: list[AllTinyMessages] | None = None,
         run_id: str | None = None,
         checkpoint_id: str | None = None,
         reset: bool = True,
-        history: list[AllTinyMessages] | None = None,
     ) -> str:
-        logger.debug('[USER INPUT] %s', input_text)
+        self._runtime_validation(input_text, history)
 
         run_id = run_id or str(uuid.uuid4())
         self.setup(reset=reset, history=history, checkpoint_id=checkpoint_id)
@@ -350,14 +358,14 @@ class TinySquadAgent(TinyBaseAgent):
 
     def run_stream(
         self,
-        input_text: str,
+        input_text: str | None = None,
         *,
+        history: list[AllTinyMessages] | None = None,
         run_id: str | None = None,
         checkpoint_id: str | None = None,
         reset: bool = True,
-        history: list[AllTinyMessages] | None = None,
     ) -> AsyncGenerator[str, None]:
-        logger.debug('[USER INPUT] %s', input_text)
+        self._runtime_validation(input_text, history)
 
         run_id = run_id or str(uuid.uuid4())
         self.setup(reset=reset, history=history, checkpoint_id=checkpoint_id)

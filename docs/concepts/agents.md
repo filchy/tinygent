@@ -280,6 +280,74 @@ agent = build_agent(
 
 ---
 
+## Running Agents
+
+Every agent exposes `run` (synchronous) and `run_stream` (async streaming) with the same signature:
+
+```python
+agent.run(
+    input_text: str | None = None,
+    *,
+    history: list[AllTinyMessages] | None = None,
+    run_id: str | None = None,
+    checkpoint_id: str | None = None,
+    reset: bool = True,
+) -> str
+```
+
+You can drive the agent with **a query**, **a message history**, or **both**. Providing neither raises a `ValueError`.
+
+### Run with a query
+
+Pass the query as the first positional argument. It is saved to memory as a human message:
+
+```python
+result = agent.run('What is the weather in Prague?')
+```
+
+### Run with a message history
+
+Pass a list of messages via `history`. They are loaded into memory before the run, and the agent responds to the conversation as-is (no new query required):
+
+```python
+from tinygent.core.datamodels.messages import TinyHumanMessage
+from tinygent.core.datamodels.messages import TinyChatMessage
+
+result = agent.run(
+    history=[
+        TinyHumanMessage(content='What is the weather in Prague?'),
+        TinyChatMessage(content='It is sunny, 75°F.'),
+        TinyHumanMessage(content='How about tomorrow?'),
+    ],
+)
+```
+
+### Combine query and history
+
+When both are supplied, `history` seeds the conversation and `input_text` is appended as the latest human message:
+
+```python
+result = agent.run(
+    'How about tomorrow?',
+    history=[
+        TinyHumanMessage(content='What is the weather in Prague?'),
+        TinyChatMessage(content='It is sunny, 75°F.'),
+    ],
+)
+```
+
+### Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `input_text` | `str \| None` | `None` | The query to run. Saved to memory as a human message. |
+| `history` | `list[AllTinyMessages] \| None` | `None` | Pre-existing conversation messages loaded into memory before the run. |
+| `run_id` | `str \| None` | `None` | Identifier for the run. Auto-generated (UUID) when omitted. |
+| `checkpoint_id` | `str \| None` | `None` | Checkpoint to restore before running. |
+| `reset` | `bool` | `True` | Reset the agent's state (memory + checkpointer) before running. Set to `False` to continue an existing conversation. |
+
+---
+
 ## Memory
 
 Agents can remember conversation history using memory:
@@ -297,9 +365,11 @@ agent = build_agent(
 # First conversation
 agent.run('What is the weather in Prague?')
 
-# Second conversation - agent remembers context
-agent.run('How about tomorrow?')
+# Second conversation - pass reset=False so the agent keeps prior context
+agent.run('How about tomorrow?', reset=False)
 ```
+
+Because `reset` defaults to `True`, each `run` clears memory by default. Pass `reset=False` to continue an existing conversation.
 
 See [Memory](memory.md) for more details.
 
