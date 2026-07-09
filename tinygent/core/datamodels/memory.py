@@ -5,10 +5,12 @@ from typing import Generic
 from typing import TypeVar
 
 from tinygent.core.datamodels.messages import AllTinyMessages
+from tinygent.core.datamodels.messages import TinyMessage
 from tinygent.core.runtime.executors import run_sync_in_executor
 from tinygent.core.types.builder import TinyModelBuildable
 
 T = TypeVar('T', bound='AbstractMemory')
+M = TypeVar('M', bound='TinyMessage')
 
 
 class AbstractMemoryConfig(TinyModelBuildable[T], Generic[T]):
@@ -46,6 +48,14 @@ class AbstractMemory(ABC):
     @abstractmethod
     def save_multiple_context(self, messages: list[AllTinyMessages]) -> None:
         """Save multiple messages to memory."""
+        raise NotImplementedError('Subclasses must implement this method.')
+
+    @abstractmethod
+    def get_last_msg_by_type(self, message_type: type[M]) -> M | None:
+        raise NotImplementedError('Subclasses must implement this method.')
+
+    @abstractmethod
+    def get_last_n_msgs_by_type(self, message_type: type[M], n: int) -> list[M]:
         raise NotImplementedError('Subclasses must implement this method.')
 
     @abstractmethod

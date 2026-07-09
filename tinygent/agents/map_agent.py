@@ -748,20 +748,27 @@ class TinyMAPAgent(TinyBaseAgent):
         return self.checkpointer['final_plan']
 
     @tiny_trace('agent_run')
-    async def _run_agent(self, input_text: str, run_id: str) -> str:
+    async def _run_agent(self, input_text: str | None, run_id: str) -> str:
         set_tiny_attributes(
             {
                 'agent.type': 'map',
                 'agent.run_id': run_id,
-                'agent.input_text': input_text,
+                **({'agent.input_text': input_text} if input_text else {}),
             }
         )
-        logger.debug('Running agent with task: %s', input_text)
 
-        self.memory.save_context(TinyHumanMessage(content=input_text))
+        if input_text is not None:
+            self.memory.save_context(TinyHumanMessage(content=input_text))
+
+        user_query = self.memory.get_last_msg_by_type(TinyHumanMessage)
+
+        if user_query is None:
+            raise ValueError('Missing user query.')
+
+        logger.debug('Running agent with task: %s', user_query.content)
 
         try:
-            final_plan = await self._map(run_id, input_text)
+            final_plan = await self._map(run_id, user_query.content)
 
             return '\n\n'.join([p.sum for p in final_plan])
         except Exception as e:
@@ -793,14 +800,14 @@ class TinyMAPAgent(TinyBaseAgent):
 
     def run(
         self,
-        input_text: str,
+        input_text: str | None = None,
         *,
+        history: list[AllTinyMessages] | None = None,
         run_id: str | None = None,
         checkpoint_id: str | None = None,
         reset: bool = True,
-        history: list[AllTinyMessages] | None = None,
     ) -> str:
-        logger.debug('[USER INPUT] %s', input_text)
+        self._runtime_validation(input_text, history)
 
         run_id = run_id or str(uuid.uuid4())
         self.setup(reset=reset, history=history, checkpoint_id=checkpoint_id)
@@ -815,14 +822,14 @@ class TinyMAPAgent(TinyBaseAgent):
 
     def run_stream(
         self,
-        input_text: str,
+        input_text: str | None = None,
         *,
+        history: list[AllTinyMessages] | None = None,
         run_id: str | None = None,
         checkpoint_id: str | None = None,
         reset: bool = True,
-        history: list[AllTinyMessages] | None = None,
     ) -> AsyncGenerator[str, None]:
-        logger.debug('[USER INPUT] %s', input_text)
+        self._runtime_validation(input_text, history)
 
         run_id = run_id or str(uuid.uuid4())
         self.setup(reset=reset, history=history, checkpoint_id=checkpoint_id)

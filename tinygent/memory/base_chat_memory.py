@@ -3,13 +3,17 @@ from __future__ import annotations
 from abc import ABC
 from io import StringIO
 import typing
+from typing import TypeVar
 
 from tinygent.core.chat_history import BaseChatHistory
 from tinygent.core.datamodels.memory import AbstractMemory
+from tinygent.core.datamodels.messages import TinyMessage
 from tinygent.utils.pydantic_utils import tiny_deep_copy
 
 if typing.TYPE_CHECKING:
     from tinygent.core.datamodels.messages import AllTinyMessages
+
+M = TypeVar('M', bound='TinyMessage')
 
 
 class BaseChatMemory(AbstractMemory, ABC):
@@ -25,6 +29,18 @@ class BaseChatMemory(AbstractMemory, ABC):
     def save_multiple_context(self, messages: list[AllTinyMessages]) -> None:
         for msg in messages:
             self.save_context(msg)
+
+    def get_last_msg_by_type(self, message_type: type[M]) -> M | None:
+        msgs = [
+            msg for msg in self._chat_history.messages if isinstance(msg, message_type)
+        ]
+        return msgs[-1] if msgs else None
+
+    def get_last_n_msgs_by_type(self, message_type: type[M], n: int) -> list[M]:
+        msgs = [
+            msg for msg in self._chat_history.messages if isinstance(msg, message_type)
+        ]
+        return list(reversed(msgs))[:n]
 
     def clear(self) -> None:
         self._chat_history.clear()

@@ -289,19 +289,21 @@ TinyAIMessage = (
     | TinySummaryMessage
 )
 
+TinyMessage = (
+    TinyPlanMessage
+    | TinyReasoningMessage
+    | TinyChatMessage
+    | TinyToolCall
+    | TinySquadMemberMessage
+    | TinyHumanMessage
+    | TinySystemMessage
+    | TinyUserMessage
+    | TinyToolResult
+    | TinySummaryMessage
+)
+
 AllTinyMessages = Annotated[
-    (
-        TinyPlanMessage
-        | TinyReasoningMessage
-        | TinyChatMessage
-        | TinyToolCall
-        | TinySquadMemberMessage
-        | TinyHumanMessage
-        | TinySystemMessage
-        | TinyUserMessage
-        | TinyToolResult
-        | TinySummaryMessage
-    ),
+    TinyMessage,
     Field(discriminator='type'),
 ]
 

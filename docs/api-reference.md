@@ -157,9 +157,21 @@ agent = TinyReActAgent(
 
 **Methods:**
 
-- `run(task: str) -> str`: Execute task synchronously
-- `run_stream(task: str) -> AsyncIterator[str]`: Execute with streaming
+- `run(input_text=None, *, history=None, run_id=None, checkpoint_id=None, reset=True) -> str`: Execute synchronously
+- `run_stream(input_text=None, *, history=None, run_id=None, checkpoint_id=None, reset=True) -> AsyncIterator[str]`: Execute with streaming
 - `reset()`: Clear agent state
+
+All agents share the same `run` / `run_stream` signature (see [Running Agents](concepts/agents.md#running-agents)):
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `input_text` | `str \| None` | `None` | The query to run. Positional; saved to memory as a human message. |
+| `history` | `list[AllTinyMessages] \| None` | `None` | Pre-existing conversation messages loaded into memory before the run. |
+| `run_id` | `str \| None` | `None` | Identifier for the run. Auto-generated (UUID) when omitted. |
+| `checkpoint_id` | `str \| None` | `None` | Checkpoint to restore before running. |
+| `reset` | `bool` | `True` | Reset the agent's state (memory + checkpointer) before running. |
+
+You must provide `input_text`, `history`, or both — passing neither raises `ValueError`. When only `history` is given, the agent responds to the conversation as-is; when both are given, `input_text` is appended as the latest human message.
 
 ---
 

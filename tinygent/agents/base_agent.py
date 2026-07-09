@@ -24,6 +24,7 @@ from tinygent.core.datamodels.llm import AbstractLLM
 from tinygent.core.datamodels.llm import AbstractLLMConfig
 from tinygent.core.datamodels.memory import AbstractMemory
 from tinygent.core.datamodels.memory import AbstractMemoryConfig
+from tinygent.core.datamodels.messages import AllTinyMessages
 from tinygent.core.datamodels.messages import TinyToolCall
 from tinygent.core.datamodels.messages import TinyToolResult
 from tinygent.core.datamodels.middleware import AbstractMiddleware
@@ -165,6 +166,14 @@ class TinyBaseAgent(AbstractAgent, AbstractMiddleware):
             _create_default_checkpointer() if checkpointer is None else checkpointer
         )
         self._final_answer: str | None = None
+
+    def _runtime_validation(
+        self,
+        input_text: str | None = None,
+        history: list[AllTinyMessages] | None = None,
+    ) -> None:
+        if input_text is None and history is None:
+            raise ValueError("Either 'input_text' or 'history' must be set.")
 
     def reset(self) -> None:
         logger.debug('[BASE AGENT RESET]')
