@@ -36,8 +36,7 @@ class BasePrompterClient(ABC):
         port: int | None,
         ssl_certifile: str | None = None,
         ssl_keyfile: str | None = None,
-        auto_update: bool = True,
-        data_expiration_minutes: int | None = 30,
+        ttl: int | None = 30,
     ) -> None:
         # general
         self._project_id = project_id
@@ -69,8 +68,7 @@ class BasePrompterClient(ABC):
         self.__storage: TinyPrompterStorage = TinyPrompterStorage(
             project_id,
             self.__http_client,
-            auto_update=auto_update,
-            data_expiration_minutes=data_expiration_minutes,
+            ttl=ttl,
         )
 
     @property

@@ -18,8 +18,7 @@ class TinyPrompterClient(BasePrompterClient):
         *,
         host: str | None = None,
         port: int | None = None,
-        auto_update: bool = True,
-        data_expiration_minutes: int | None = 30,
+        ttl: int | None = None,
     ) -> None:
         super().__init__(
             project_id,
@@ -28,8 +27,7 @@ class TinyPrompterClient(BasePrompterClient):
             api_public_key,
             host=host,
             port=port,
-            auto_update=auto_update,
-            data_expiration_minutes=data_expiration_minutes,
+            ttl=ttl,
         )
 
     def subscribe(self, event_type: EventTypes | None = None) -> None:

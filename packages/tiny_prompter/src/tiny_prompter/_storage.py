@@ -5,6 +5,7 @@ from collections.abc import Callable
 from collections.abc import Coroutine
 import logging
 import threading
+import time
 from typing import Any
 from typing import TypeVar
 from typing import overload
@@ -59,20 +60,49 @@ class _TinyQueryResponse(TinyModel):
     prompt_query_results: list[_Prompt] | None = None
 
 
+class _ExpirationCache:
+    def __init__(self, ttl: float | None) -> None:
+        self._ttl = ttl
+        self._cache: dict[int, float] = {}
+
+    def touch(self, id_: int) -> None:
+        self._cache[id_] = time.monotonic()
+
+    def discard(self, id_: int) -> None:
+        if id_ not in self._cache:
+            return
+
+        self._cache.pop(id_)
+
+    def is_expired(self, id_: int) -> bool:
+        timestamp = self._cache.get(id_)
+
+        if self._ttl is None:
+            return False
+
+        if timestamp is None:
+            return True
+
+        return time.monotonic() - timestamp >= self._ttl
+
+
 class TinyLocalStorage:
-    def __init__(self, data_expiration_minutes: int | None) -> None:
+    def __init__(self, ttl: float | None) -> None:
         self._prompts: dict[int, _Prompt] = {}
+        self._cache = _ExpirationCache(ttl)
 
         # INFO: the callback server runs in a thread and mutates this cache, so
         # every read and write of _prompts has to go through the lock. Reentrant
         # because load_prompt/save_prompts delegate to their singular variants.
         self._lock = threading.RLock()
 
-        self.data_expiration_minutes = data_expiration_minutes
-
     # project
     def delete_project(self) -> None:
-        self._prompts = {}
+        with self._lock:
+            for id_prompt in self._prompts:
+                self._cache.discard(id_prompt)
+
+            self._prompts = {}
 
     # folder
     def delete_folder(
@@ -83,9 +113,12 @@ class TinyLocalStorage:
         with self._lock:
             before = len(self._prompts)
 
-            self._prompts = {
-                k: v for k, v in self._prompts.items() if v.id_prompt_folder != id_folder
-            }
+            dropped = [
+                k for k, v in self._prompts.items() if v.id_prompt_folder == id_folder
+            ]
+            for id_prompt in dropped:
+                self._prompts.pop(id_prompt)
+                self._cache.discard(id_prompt)
 
             deleted = before - len(self._prompts)
 
@@ -133,14 +166,22 @@ class TinyLocalStorage:
                 )
                 self._prompts[prompt.id] = prompt
 
+            # INFO: after the write, so a failed merge leaves no stamp behind
+            self._cache.touch(prompt.id)
+
     def load_prompt(
         self,
         params: _PromptQueryParams,
     ) -> _Prompt | None:
         res_prompts = self.load_prompts(params)
 
-        if res_prompts is None or len(res_prompts) == 0:
+        if res_prompts is None:
             logger.debug('Could not find any prompt matching params: %s', params)
+            return None
+
+        res_prompts = [p for p in res_prompts if not self._cache.is_expired(p.id)]
+        if len(res_prompts) == 0:
+            logger.debug('All prompts are expired')
             return None
 
         if len(res_prompts) > 1:
@@ -245,6 +286,7 @@ class TinyLocalStorage:
                 return
 
             self._prompts.pop(id_prompt)
+            self._cache.discard(id_prompt)
             logger.debug('Deleted prompt %d', id_prompt)
 
     # prompt version
@@ -419,13 +461,12 @@ class TinyPrompterStorage:
         project_id: int,
         http_client: TinyHttpPrompterClient,
         *,
-        auto_update: bool,
-        data_expiration_minutes: int | None = None,
+        ttl: int | None = None,
     ) -> None:
         self._project_id = project_id
         self._http_client = http_client
 
-        self._local_storage = TinyLocalStorage(data_expiration_minutes)
+        self._local_storage = TinyLocalStorage(ttl)
         self._prompts: list[_Prompt] = []
 
     @property
@@ -626,6 +667,11 @@ class TinyPrompterStorage:
                 loc_prompts = self._local_storage.load_prompts(params)
                 if loc_prompts is None:
                     return []
+
+                # INFO: the read back merges cached versions/tags in, but also
+                # matches stale prompts -> server decides which ones exist
+                returned_ids = {p.id for p in response.prompt_query_results}
+                loc_prompts = [p for p in loc_prompts if p.id in returned_ids]
 
                 tiny_prompts = [
                     self._prompt_to_tiny_prompt(p, params) for p in loc_prompts
