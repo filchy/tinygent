@@ -55,6 +55,7 @@ gemini = ["tinygent-gemini"]
 chat = ["tinygent-chat"]
 graph = ["tinygent-graph"]
 voyageai = ["tinygent-voyageai"]
+prompter = ["tinygent-prompter"]
 
 [project.scripts]
 tiny = "tinygent.cli.main:run_cli"
@@ -89,6 +90,7 @@ tinygent-gemini = { workspace = true }
 tinygent-chat = { workspace = true }
 tinygent-graph = { workspace = true }
 tinygent-voyageai = { workspace = true }
+tinygent-prompter = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
 packages = ["tinygent"]
