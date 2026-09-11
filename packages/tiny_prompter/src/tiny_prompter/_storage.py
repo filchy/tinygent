@@ -146,7 +146,7 @@ class TinyLocalStorage:
                 update={
                     # merging the versions carries their environments along
                     'versions': _merge_by_key(old.versions, new.versions, 'id'),
-                    'tags': _merge_by_key(old.tags, new.tags, 'label'),
+                    'tags': _merge_by_key(old.tags, new.tags, 'id'),
                 }
             )
 
@@ -215,8 +215,6 @@ class TinyLocalStorage:
             )
 
         res_prompts: list[_Prompt]
-        # INFO: snapshot under the lock -- a callback can mutate the cache while
-        # the filter chain below is still running over it
         with self._lock:
             if id_prompt:
                 found = self._prompts.get(id_prompt)
@@ -243,8 +241,10 @@ class TinyLocalStorage:
             res_prompts = list(filter(lambda x: x.path in paths, res_prompts))
 
         if params.tags is not None and len(params.tags) > 0:
-            tags = params.tags
-            res_prompts = list(filter(lambda x: set(x.tags) <= set(tags), res_prompts))
+            tags = set(params.tags)
+            res_prompts = list(
+                filter(lambda x: tags <= {t.label for t in x.tags}, res_prompts)
+            )
 
         if params.envs is not None and len(params.envs) > 0:
             envs = params.envs
@@ -371,7 +371,7 @@ class TinyLocalStorage:
                 for p_v in p.versions:
                     before = len(p_v.environments)
                     p_v.environments = list(
-                        filter(lambda x: x != del_env, p_v.environments)
+                        filter(lambda x: x.name != del_env, p_v.environments)
                     )
                     count += before - len(p_v.environments)
 
@@ -415,18 +415,78 @@ class TinyLocalStorage:
                 prompt_version.id,
             )
 
+    def unassign_env(self, prompt_version: _PromptVersion, unassign_env: str) -> None:
+        logger.debug(
+            'Unassigning env (%s) from version %d', unassign_env, prompt_version.id
+        )
+
+        with self._lock:
+            if prompt_version.id_prompt not in self._prompts:
+                logger.debug(
+                    'Prompt %d not found, could not unassign env (%s) from prompt version %d',
+                    prompt_version.id_prompt,
+                    unassign_env,
+                    prompt_version.id,
+                )
+                return
+
+            if not any(
+                v.id == prompt_version.id
+                for v in self._prompts[prompt_version.id_prompt].versions
+            ):
+                logger.debug(
+                    'Prompt version %d not cached, nothing to unassign env (%s) from',
+                    prompt_version.id,
+                    unassign_env,
+                )
+                return
+
+            prompt_version = prompt_version.model_copy(
+                update={
+                    'environments': [
+                        e for e in prompt_version.environments if e.name != unassign_env
+                    ]
+                }
+            )
+
+            self._prompts[prompt_version.id_prompt].versions = [
+                v
+                for v in self._prompts[prompt_version.id_prompt].versions
+                if v.id != prompt_version.id
+            ]
+            self._prompts[prompt_version.id_prompt].versions.append(prompt_version)
+
+            logger.debug(
+                'Prompt env (%s) unassigned from prompt %d for prompt version %d',
+                unassign_env,
+                prompt_version.id_prompt,
+                prompt_version.id,
+            )
+
     # tags
-    def delete_tag(self, del_tag: str) -> None:
+    def delete_tag(self, del_tag: _Tag) -> None:
         count = 0
 
         logger.debug('Deleting tag (%s) from all prompts', del_tag)
         with self._lock:
             for p in self._prompts.values():
                 before = len(p.tags)
-                p.tags = list(filter(lambda x: x.label != del_tag, p.tags))
+                p.tags = list(filter(lambda x: x.id != del_tag.id, p.tags))
                 count += before - len(p.tags)
 
             logger.debug('Deleted %d occurances of %s tag', count, del_tag)
+
+    def update_tag(self, updated_tag: _Tag) -> None:
+        count = 0
+
+        logger.debug('Updating tag (%s) in all the prompts', updated_tag)
+        with self._lock:
+            for p in self._prompts.values():
+                if updated_tag.id in {t.id for t in p.tags}:
+                    count += 1
+                    p.tags = list(filter(lambda x: x.id != updated_tag.id, p.tags))
+                    p.tags.append(updated_tag)
+            logger.debug('Updated %d occurances of %s tag', count, updated_tag)
 
     def assign_tag(self, id_prompt: int, new_tag: _Tag) -> None:
         logger.debug('Assigning tag (%s) to prompt %d', new_tag.label, id_prompt)
@@ -436,7 +496,7 @@ class TinyLocalStorage:
                 logger.debug(
                     'Prompt %d not found, could not assign new tag (%s) to it',
                     id_prompt,
-                    new_tag,
+                    new_tag.label,
                 )
                 return
 
@@ -451,6 +511,36 @@ class TinyLocalStorage:
             logger.debug(
                 'Tag %s assigned to prompt %d successfully',
                 new_tag.label,
+                id_prompt,
+            )
+
+    def unassign_tag(self, id_prompt: int, deleted_tag: _Tag) -> None:
+        logger.debug('Unassigning tag (%s) from prompt %d', deleted_tag.label, id_prompt)
+
+        with self._lock:
+            if id_prompt not in self._prompts:
+                logger.debug(
+                    'Prompt %d not found, could not unassign tag (%s) from it',
+                    id_prompt,
+                    deleted_tag.label,
+                )
+                return
+
+            if deleted_tag.label not in {t.label for t in self._prompts[id_prompt].tags}:
+                logger.debug(
+                    'Tag %s is not assigned to prompt %d', deleted_tag.label, id_prompt
+                )
+                return
+
+            self._prompts[id_prompt].tags = list(
+                filter(
+                    lambda x: x.label != deleted_tag.label, self._prompts[id_prompt].tags
+                )
+            )
+
+            logger.debug(
+                'Tag %s unassigned from prompt %d successfully',
+                deleted_tag.label,
                 id_prompt,
             )
 

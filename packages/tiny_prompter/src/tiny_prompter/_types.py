@@ -39,6 +39,7 @@ class TinyWebhookEventType(StrEnum):
     PROMPT_ENV_DELETED = 'prompt.env.deleted'
     PROMPT_ENV_ASSIGN_CHANGED = 'prompt.env.assign-changed'
     PROMPT_TAG_DELETED = 'prompt.tag.deleted'
+    PROMPT_TAG_UPDATED = 'prompt.tag.updated'
     PROMPT_TAG_ASSIGN_CHANGED = 'prompt.tag.assign-changed'
     FOLDER_DELETED = 'folder.deleted'
 
@@ -55,6 +56,7 @@ PromptEnvDeletedEventType = Literal[TinyWebhookEventType.PROMPT_ENV_DELETED]
 PromptEnvAssignChangedEventType = Literal[TinyWebhookEventType.PROMPT_ENV_ASSIGN_CHANGED]
 # tag
 PromptTagDeletedEventType = Literal[TinyWebhookEventType.PROMPT_TAG_DELETED]
+PromptTagUpdatedEventType = Literal[TinyWebhookEventType.PROMPT_TAG_UPDATED]
 PromptTagAssignChangedEventType = Literal[TinyWebhookEventType.PROMPT_TAG_ASSIGN_CHANGED]
 # folder
 FolderDeletedEventType = Literal[TinyWebhookEventType.FOLDER_DELETED]
@@ -74,6 +76,7 @@ EventTypes = TypeVar(
     PromptEnvAssignChangedEventType,
     # tag
     PromptTagDeletedEventType,
+    PromptTagUpdatedEventType,
     PromptTagAssignChangedEventType,
     # folder
     FolderDeletedEventType,
@@ -147,7 +150,9 @@ class PromptEnvDeletedCallback(CallbackResponse[PromptEnvDeletedEventType]):
 class PromptEnvAssignChangedBody(TinyModel):
     prompt_version: _PromptVersion
 
-    assigned_env: str
+    env: str
+
+    change_type: Literal['assign', 'unassign']
 
 
 class PromptEnvAssignChangedCallback(CallbackResponse[PromptEnvAssignChangedEventType]):
@@ -160,7 +165,7 @@ class PromptEnvAssignChangedCallback(CallbackResponse[PromptEnvAssignChangedEven
 
 # prompt.tag.deleted
 class PromptTagDeletedBody(TinyModel):
-    tag_label: str
+    deleted_tag: _Tag
 
 
 class PromptTagDeletedCallback(CallbackResponse[PromptTagDeletedEventType]):
@@ -169,11 +174,24 @@ class PromptTagDeletedCallback(CallbackResponse[PromptTagDeletedEventType]):
     body: PromptTagDeletedBody
 
 
+# prompt.tag.updated
+class PromptTagUpdatedBody(TinyModel):
+    updated_tag: _Tag
+
+
+class PromptTagUpdatedCallback(CallbackResponse[PromptTagUpdatedEventType]):
+    type: PromptTagUpdatedEventType = TinyWebhookEventType.PROMPT_TAG_UPDATED
+
+    body: PromptTagUpdatedBody
+
+
 # prompt.tag.assign-changed
 class PromptTagAssignChangedBody(TinyModel):
     id_prompt: int
 
     tag: _Tag
+
+    change_type: Literal['assign', 'unassign']
 
 
 class PromptTagAssignChangedCallback(CallbackResponse[PromptTagAssignChangedEventType]):
@@ -208,6 +226,7 @@ TinyPrompterCallbacks = Annotated[
     | PromptEnvAssignChangedCallback
     # tag
     | PromptTagDeletedCallback
+    | PromptTagUpdatedCallback
     | PromptTagAssignChangedCallback
     # folder
     | FolderDeletedCallback,

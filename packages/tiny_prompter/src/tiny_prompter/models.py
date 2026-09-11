@@ -65,6 +65,7 @@ class _Environment(TinyModel):
 
 class _Tag(TinyModel):
     # db fields
+    id: int
     id_project: int
     label: str
     color: str

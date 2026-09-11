@@ -16,6 +16,7 @@ from tiny_prompter._types import PromptEnvAssignChangedBody
 from tiny_prompter._types import PromptEnvDeletedBody
 from tiny_prompter._types import PromptTagAssignChangedBody
 from tiny_prompter._types import PromptTagDeletedBody
+from tiny_prompter._types import PromptTagUpdatedBody
 from tiny_prompter._types import PromptVersionCreatedBody
 from tiny_prompter._types import PromptVersionDeletedBody
 from tiny_prompter._types import TinyPrompterCallbacks
@@ -135,22 +136,30 @@ class BasePrompterClient(ABC):
         logger.debug('callback handler received msg: %s', msg)
 
         match msg.type:
+            # project
             case TinyWebhookEventType.PROJECT_DELETED:
                 self._on_project_deleted(msg.body)
+            # prompt
             case TinyWebhookEventType.PROMPT_DELETED:
                 self._on_prompt_deleted(msg.body)
             case TinyWebhookEventType.PROMPT_VERSION_CREATED:
                 self._on_prompt_version_created(msg.body)
+            # prompt version
             case TinyWebhookEventType.PROMPT_VERSION_DELETED:
                 self._on_prompt_version_deleted(msg.body)
+            # env
             case TinyWebhookEventType.PROMPT_ENV_DELETED:
                 self._on_prompt_env_deleted(msg.body)
             case TinyWebhookEventType.PROMPT_ENV_ASSIGN_CHANGED:
                 self._on_prompt_env_assign_changed(msg.body)
+            # tag
             case TinyWebhookEventType.PROMPT_TAG_DELETED:
                 self._on_prompt_tag_deleted(msg.body)
+            case TinyWebhookEventType.PROMPT_TAG_UPDATED:
+                self._on_prompt_tag_update(msg.body)
             case TinyWebhookEventType.PROMPT_TAG_ASSIGN_CHANGED:
                 self._on_prompt_tag_assign_changed(msg.body)
+            # folder
             case TinyWebhookEventType.FOLDER_DELETED:
                 self._on_folder_deleted(msg.body)
             case _:
@@ -173,13 +182,28 @@ class BasePrompterClient(ABC):
         self.storage.local_storage.delete_env(body.env_label)
 
     def _on_prompt_env_assign_changed(self, body: PromptEnvAssignChangedBody) -> None:
-        self.storage.local_storage.assign_env(body.prompt_version, body.assigned_env)
+        match body.change_type:
+            case 'assign':
+                self.storage.local_storage.assign_env(body.prompt_version, body.env)
+            case 'unassign':
+                self.storage.local_storage.unassign_env(body.prompt_version, body.env)
+            case _:
+                logger.warning('Unknown env assign change type: %s', body.change_type)
 
     def _on_prompt_tag_deleted(self, body: PromptTagDeletedBody) -> None:
-        self.storage.local_storage.delete_tag(body.tag_label)
+        self.storage.local_storage.delete_tag(body.deleted_tag)
+
+    def _on_prompt_tag_update(self, body: PromptTagUpdatedBody) -> None:
+        self.storage.local_storage.update_tag(body.updated_tag)
 
     def _on_prompt_tag_assign_changed(self, body: PromptTagAssignChangedBody) -> None:
-        self.storage.local_storage.assign_tag(body.id_prompt, body.tag)
+        match body.change_type:
+            case 'assign':
+                self.storage.local_storage.assign_tag(body.id_prompt, body.tag)
+            case 'unassign':
+                self.storage.local_storage.unassign_tag(body.id_prompt, body.tag)
+            case _:
+                logger.warning('Unknown tag assign change type: %s', body.change_type)
 
     def _on_folder_deleted(self, body: FolderDeletedBody) -> None:
         self.storage.local_storage.delete_folder(body.id_folder)

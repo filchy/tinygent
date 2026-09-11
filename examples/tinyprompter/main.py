@@ -8,8 +8,8 @@ def main():
     client = TinyPrompterClient(
         1,
         'http://localhost:9090',
-        '05E-swHrCumwV1aEJJF8hlyK_4bfDcVo9f1bjQIoO5E',
-        'sdhzufqimUb3sWlHqvKiYrZKXLN98zxzMgYUQkjBiJM',
+        'jFYYdLeBuc4zfsq1WN8QzGnHVjSseiv1TFYWcUVsaI0',
+        'YM5nMvhRfYew7R5osPEqw-8-SoUiqWh2zIHNspoxwGY',
     )
     client.start()
 
