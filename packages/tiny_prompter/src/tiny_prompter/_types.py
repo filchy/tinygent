@@ -8,6 +8,7 @@ from typing import TypeVar
 from pydantic import Field
 from pydantic import TypeAdapter
 
+from tiny_prompter.models import _Environment
 from tiny_prompter.models import _PromptVersion
 from tiny_prompter.models import _Tag
 from tinygent.core.types import TinyModel
@@ -37,6 +38,7 @@ class TinyWebhookEventType(StrEnum):
     PROMPT_VERSION_CREATED = 'prompt.version.created'
     PROMPT_VERSION_DELETED = 'prompt.version.deleted'
     PROMPT_ENV_DELETED = 'prompt.env.deleted'
+    PROMPT_ENV_UPDATED = 'prompt.env.updated'
     PROMPT_ENV_ASSIGN_CHANGED = 'prompt.env.assign-changed'
     PROMPT_TAG_DELETED = 'prompt.tag.deleted'
     PROMPT_TAG_UPDATED = 'prompt.tag.updated'
@@ -53,6 +55,7 @@ PromptVersionCreatedEventType = Literal[TinyWebhookEventType.PROMPT_VERSION_CREA
 PromptVersionDeletedEventType = Literal[TinyWebhookEventType.PROMPT_VERSION_DELETED]
 # env
 PromptEnvDeletedEventType = Literal[TinyWebhookEventType.PROMPT_ENV_DELETED]
+PromptEnvUpdateEventType = Literal[TinyWebhookEventType.PROMPT_ENV_UPDATED]
 PromptEnvAssignChangedEventType = Literal[TinyWebhookEventType.PROMPT_ENV_ASSIGN_CHANGED]
 # tag
 PromptTagDeletedEventType = Literal[TinyWebhookEventType.PROMPT_TAG_DELETED]
@@ -73,6 +76,7 @@ EventTypes = TypeVar(
     PromptVersionDeletedEventType,
     # env
     PromptEnvDeletedEventType,
+    PromptEnvUpdateEventType,
     PromptEnvAssignChangedEventType,
     # tag
     PromptTagDeletedEventType,
@@ -137,7 +141,7 @@ class PromptVersionDeletedCallback(CallbackResponse[PromptVersionDeletedEventTyp
 
 # prompt.env.deleted
 class PromptEnvDeletedBody(TinyModel):
-    env_label: str
+    deleted_env: _Environment
 
 
 class PromptEnvDeletedCallback(CallbackResponse[PromptEnvDeletedEventType]):
@@ -146,11 +150,22 @@ class PromptEnvDeletedCallback(CallbackResponse[PromptEnvDeletedEventType]):
     body: PromptEnvDeletedBody
 
 
+# prompt.env.updated
+class PromptEnvUpdateBody(TinyModel):
+    updated_env: _Environment
+
+
+class PromptEnvUpdateCallback(CallbackResponse[PromptEnvUpdateEventType]):
+    type: PromptEnvUpdateEventType = TinyWebhookEventType.PROMPT_ENV_UPDATED
+
+    body: PromptEnvUpdateBody
+
+
 # prompt.env.assign-changed
 class PromptEnvAssignChangedBody(TinyModel):
     prompt_version: _PromptVersion
 
-    env: str
+    env: _Environment
 
     change_type: Literal['assign', 'unassign']
 
@@ -223,6 +238,7 @@ TinyPrompterCallbacks = Annotated[
     | PromptVersionDeletedCallback
     # env
     | PromptEnvDeletedCallback
+    | PromptEnvUpdateCallback
     | PromptEnvAssignChangedCallback
     # tag
     | PromptTagDeletedCallback

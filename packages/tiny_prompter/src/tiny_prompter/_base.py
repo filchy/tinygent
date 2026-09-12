@@ -14,6 +14,7 @@ from tiny_prompter._types import ProjectDeletedBody
 from tiny_prompter._types import PromptDeletedBody
 from tiny_prompter._types import PromptEnvAssignChangedBody
 from tiny_prompter._types import PromptEnvDeletedBody
+from tiny_prompter._types import PromptEnvUpdateBody
 from tiny_prompter._types import PromptTagAssignChangedBody
 from tiny_prompter._types import PromptTagDeletedBody
 from tiny_prompter._types import PromptTagUpdatedBody
@@ -150,6 +151,8 @@ class BasePrompterClient(ABC):
             # env
             case TinyWebhookEventType.PROMPT_ENV_DELETED:
                 self._on_prompt_env_deleted(msg.body)
+            case TinyWebhookEventType.PROMPT_ENV_UPDATED:
+                self._on_prompt_env_update(msg.body)
             case TinyWebhookEventType.PROMPT_ENV_ASSIGN_CHANGED:
                 self._on_prompt_env_assign_changed(msg.body)
             # tag
@@ -179,7 +182,10 @@ class BasePrompterClient(ABC):
         self.storage.local_storage.delete_prompt_version(body.id_prompt, body.id_version)
 
     def _on_prompt_env_deleted(self, body: PromptEnvDeletedBody) -> None:
-        self.storage.local_storage.delete_env(body.env_label)
+        self.storage.local_storage.delete_env(body.deleted_env)
+
+    def _on_prompt_env_update(self, body: PromptEnvUpdateBody) -> None:
+        self.storage.local_storage.update_env(body.updated_env)
 
     def _on_prompt_env_assign_changed(self, body: PromptEnvAssignChangedBody) -> None:
         match body.change_type:

@@ -12,6 +12,7 @@ from typing import overload
 
 from tiny_prompter._http_client import TinyHttpPrompterClient
 from tiny_prompter.models import TinyPrompt
+from tiny_prompter.models import _Environment
 from tiny_prompter.models import _FullFolder
 from tiny_prompter.models import _Prompt
 from tiny_prompter.models import _PromptVersion
@@ -362,7 +363,7 @@ class TinyLocalStorage:
             )
 
     # envs
-    def delete_env(self, del_env: str) -> None:
+    def delete_env(self, del_env: _Environment) -> None:
         count = 0
 
         logger.debug('Deleting env (%s) from all prompt versions', del_env)
@@ -371,53 +372,62 @@ class TinyLocalStorage:
                 for p_v in p.versions:
                     before = len(p_v.environments)
                     p_v.environments = list(
-                        filter(lambda x: x.name != del_env, p_v.environments)
+                        filter(lambda x: x.id != del_env.id, p_v.environments)
                     )
                     count += before - len(p_v.environments)
 
             logger.debug('Deleted %d occurances of %s env', count, del_env)
 
-    def assign_env(self, prompt_version: _PromptVersion, assign_env: str) -> None:
-        logger.debug('Assigning env (%s) to version %d', assign_env, prompt_version.id)
+    def assign_env(
+        self, prompt_version: _PromptVersion, assign_env: _Environment
+    ) -> None:
+        logger.debug(
+            'Assigning env (%s) to version %d', assign_env.name, prompt_version.id
+        )
 
         with self._lock:
             if prompt_version.id_prompt not in self._prompts:
                 logger.debug(
                     'Prompt %d not found, could not assign new env (%s) to prompt version %d',
                     prompt_version.id_prompt,
-                    assign_env,
+                    assign_env.name,
                     prompt_version.id,
                 )
                 return
 
+            prompt = self._prompts[prompt_version.id_prompt]
+
             # removing env if previously assigned to different prompt version for current prompt
-            for p_v in self._prompts[prompt_version.id_prompt].versions:
-                p_v.environments = [e for e in p_v.environments if e.name != assign_env]
+            for p_v in prompt.versions:
+                p_v.environments = [e for e in p_v.environments if e.id != assign_env.id]
 
-            if any(
-                v.id == prompt_version.id
-                for v in self._prompts[prompt_version.id_prompt].versions
-            ):
-                logger.debug(
-                    'Prompt version already exists, old version will be overwritten'
+            # INFO: the callback carries the bare prompt version row, so its
+            # environments are always empty -> the env is added to the cached version
+            # instead, which keeps the other envs already assigned to it
+            cached = next(
+                (v for v in prompt.versions if v.id == prompt_version.id), None
+            )
+            if cached is None:
+                prompt.versions.append(
+                    prompt_version.model_copy(update={'environments': [assign_env]})
                 )
-                self._prompts[prompt_version.id_prompt].versions = [
-                    v
-                    for v in self._prompts[prompt_version.id_prompt].versions
-                    if v.id != prompt_version.id
-                ]
+            else:
+                cached.environments.append(assign_env)
 
-            self._prompts[prompt_version.id_prompt].versions.append(prompt_version)
             logger.debug(
                 'Prompt env (%s) assigned to prompt %d for prompt version %d',
-                assign_env,
+                assign_env.name,
                 prompt_version.id_prompt,
                 prompt_version.id,
             )
 
-    def unassign_env(self, prompt_version: _PromptVersion, unassign_env: str) -> None:
+    def unassign_env(
+        self, prompt_version: _PromptVersion, unassign_env: _Environment
+    ) -> None:
         logger.debug(
-            'Unassigning env (%s) from version %d', unassign_env, prompt_version.id
+            'Unassigning env (%s) from version %d',
+            unassign_env.name,
+            prompt_version.id,
         )
 
         with self._lock:
@@ -425,43 +435,57 @@ class TinyLocalStorage:
                 logger.debug(
                     'Prompt %d not found, could not unassign env (%s) from prompt version %d',
                     prompt_version.id_prompt,
-                    unassign_env,
+                    unassign_env.name,
                     prompt_version.id,
                 )
                 return
 
-            if not any(
-                v.id == prompt_version.id
-                for v in self._prompts[prompt_version.id_prompt].versions
-            ):
+            cached = next(
+                (
+                    v
+                    for v in self._prompts[prompt_version.id_prompt].versions
+                    if v.id == prompt_version.id
+                ),
+                None,
+            )
+            if cached is None:
                 logger.debug(
                     'Prompt version %d not cached, nothing to unassign env (%s) from',
                     prompt_version.id,
-                    unassign_env,
+                    unassign_env.name,
                 )
                 return
 
-            prompt_version = prompt_version.model_copy(
-                update={
-                    'environments': [
-                        e for e in prompt_version.environments if e.name != unassign_env
-                    ]
-                }
-            )
-
-            self._prompts[prompt_version.id_prompt].versions = [
-                v
-                for v in self._prompts[prompt_version.id_prompt].versions
-                if v.id != prompt_version.id
+            # INFO: the callback carries the bare prompt version row, so the env is
+            # dropped from the cached version instead, which keeps the other envs
+            cached.environments = [
+                e for e in cached.environments if e.id != unassign_env.id
             ]
-            self._prompts[prompt_version.id_prompt].versions.append(prompt_version)
 
             logger.debug(
                 'Prompt env (%s) unassigned from prompt %d for prompt version %d',
-                unassign_env,
+                unassign_env.name,
                 prompt_version.id_prompt,
                 prompt_version.id,
             )
+
+    def update_env(self, updated_env: _Environment) -> None:
+        count = 0
+
+        logger.debug('Updating env (%s)', updated_env.id)
+        with self._lock:
+            for p in self._prompts.values():
+                for pv in p.versions:
+                    if updated_env.id not in {e.id for e in pv.environments}:
+                        continue
+
+                    count += 1
+                    pv.environments = [
+                        updated_env if e.id == updated_env.id else e
+                        for e in pv.environments
+                    ]
+
+            logger.debug('Updated env (%s) at %d occurances', updated_env.id, count)
 
     # tags
     def delete_tag(self, del_tag: _Tag) -> None:
