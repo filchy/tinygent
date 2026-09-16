@@ -8,6 +8,7 @@ import httpx
 from tiny_brave.constants import BASE_URL
 from tiny_brave.constants import DEFAULT_MAX_RETRIES
 from tiny_brave.constants import DEFAULT_TIMEOUT
+from tiny_brave.constants import MAX_ERROR_BODY_LENGTH
 from tiny_brave.datamodels.endpoints import BraveEndpoint
 from tiny_brave.datamodels.requests.images import ImagesSearchReuest
 from tiny_brave.datamodels.requests.news import NewsSearchRequest
@@ -31,6 +32,21 @@ RETRYABLE_EXCEPTIONS = (
     httpx.RemoteProtocolError,
     httpx.WriteError,
 )
+
+
+def _error_detail(response: httpx.Response) -> str:
+    """Describe a failed response using Brave's error body, if it has one."""
+    fallback = response.text[:MAX_ERROR_BODY_LENGTH]
+    try:
+        error = response.json().get('error', {})
+    except ValueError:
+        return fallback
+
+    detail = error.get('detail') or fallback
+    if code := error.get('code'):
+        return f'{detail} [{code}]'
+
+    return detail
 
 
 class TinyBraveClient:
@@ -78,15 +94,16 @@ class TinyBraveClient:
                     )
 
                 except httpx.HTTPStatusError as e:
+                    detail = _error_detail(e.response)
                     logger.error(
                         'HTTP error calling %s: %s (status %d) - not retrying',
                         url,
-                        e,
+                        detail,
                         e.response.status_code,
                     )
                     raise TinyBraveClientError(
-                        f'HTTP error {e.response.status_code} calling {url}: {e}'
-                    )
+                        f'HTTP error {e.response.status_code} calling {url}: {detail}'
+                    ) from e
 
             raise TinyBraveAPIError(
                 f'Failed to fetch data from {url} after {max_retries} attempts.'

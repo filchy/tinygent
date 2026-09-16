@@ -11,12 +11,12 @@ from typing import TypeVar
 from typing import overload
 
 from tiny_prompter._http_client import TinyHttpPrompterClient
+from tiny_prompter.models import TinyEnvironment
 from tiny_prompter.models import TinyPrompt
-from tiny_prompter.models import _Environment
+from tiny_prompter.models import TinyTag
 from tiny_prompter.models import _FullFolder
 from tiny_prompter.models import _Prompt
 from tiny_prompter.models import _PromptVersion
-from tiny_prompter.models import _Tag
 from tinygent.core.types import TinyModel
 
 logger = logging.getLogger(__name__)
@@ -363,7 +363,7 @@ class TinyLocalStorage:
             )
 
     # envs
-    def delete_env(self, del_env: _Environment) -> None:
+    def delete_env(self, del_env: TinyEnvironment) -> None:
         count = 0
 
         logger.debug('Deleting env (%s) from all prompt versions', del_env)
@@ -379,7 +379,7 @@ class TinyLocalStorage:
             logger.debug('Deleted %d occurances of %s env', count, del_env)
 
     def assign_env(
-        self, prompt_version: _PromptVersion, assign_env: _Environment
+        self, prompt_version: _PromptVersion, assign_env: TinyEnvironment
     ) -> None:
         logger.debug(
             'Assigning env (%s) to version %d', assign_env.name, prompt_version.id
@@ -422,7 +422,7 @@ class TinyLocalStorage:
             )
 
     def unassign_env(
-        self, prompt_version: _PromptVersion, unassign_env: _Environment
+        self, prompt_version: _PromptVersion, unassign_env: TinyEnvironment
     ) -> None:
         logger.debug(
             'Unassigning env (%s) from version %d',
@@ -469,7 +469,7 @@ class TinyLocalStorage:
                 prompt_version.id,
             )
 
-    def update_env(self, updated_env: _Environment) -> None:
+    def update_env(self, updated_env: TinyEnvironment) -> None:
         count = 0
 
         logger.debug('Updating env (%s)', updated_env.id)
@@ -488,7 +488,7 @@ class TinyLocalStorage:
             logger.debug('Updated env (%s) at %d occurances', updated_env.id, count)
 
     # tags
-    def delete_tag(self, del_tag: _Tag) -> None:
+    def delete_tag(self, del_tag: TinyTag) -> None:
         count = 0
 
         logger.debug('Deleting tag (%s) from all prompts', del_tag)
@@ -500,7 +500,7 @@ class TinyLocalStorage:
 
             logger.debug('Deleted %d occurances of %s tag', count, del_tag)
 
-    def update_tag(self, updated_tag: _Tag) -> None:
+    def update_tag(self, updated_tag: TinyTag) -> None:
         count = 0
 
         logger.debug('Updating tag (%s) in all the prompts', updated_tag)
@@ -512,7 +512,7 @@ class TinyLocalStorage:
                     p.tags.append(updated_tag)
             logger.debug('Updated %d occurances of %s tag', count, updated_tag)
 
-    def assign_tag(self, id_prompt: int, new_tag: _Tag) -> None:
+    def assign_tag(self, id_prompt: int, new_tag: TinyTag) -> None:
         logger.debug('Assigning tag (%s) to prompt %d', new_tag.label, id_prompt)
 
         with self._lock:
@@ -538,7 +538,7 @@ class TinyLocalStorage:
                 id_prompt,
             )
 
-    def unassign_tag(self, id_prompt: int, deleted_tag: _Tag) -> None:
+    def unassign_tag(self, id_prompt: int, deleted_tag: TinyTag) -> None:
         logger.debug('Unassigning tag (%s) from prompt %d', deleted_tag.label, id_prompt)
 
         with self._lock:
@@ -630,8 +630,8 @@ class TinyPrompterStorage:
             path=prompt.path,
             content=prompt_version.content,
             description=prompt_version.description,
-            tags=[tag.label for tag in prompt.tags],
-            envs=[env.name for env in prompt_version.environments],
+            tags=prompt.tags,
+            envs=[env for env in prompt_version.environments],
         )
 
     def _run_sync(

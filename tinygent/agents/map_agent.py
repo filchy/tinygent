@@ -216,9 +216,7 @@ class TinyMAPAgent(TinyBaseAgent):
         self.max_branches_per_layer = max_branches_per_layer
         self.max_recurrsion = max_recurrsion
         self.max_layer_depth = max_layer_depth
-        self.prompt_template = (
-            prompt_template if prompt_template else self.default_prompt_template()
-        )
+        self.prompt_template = prompt_template
 
     def _init_state(self) -> None:
         self.checkpointer.setdefault('decomposed_task', None)

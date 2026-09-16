@@ -8,9 +8,9 @@ from typing import TypeVar
 from pydantic import Field
 from pydantic import TypeAdapter
 
-from tiny_prompter.models import _Environment
+from tiny_prompter.models import TinyEnvironment
+from tiny_prompter.models import TinyTag
 from tiny_prompter.models import _PromptVersion
-from tiny_prompter.models import _Tag
 from tinygent.core.types import TinyModel
 
 
@@ -141,7 +141,7 @@ class PromptVersionDeletedCallback(CallbackResponse[PromptVersionDeletedEventTyp
 
 # prompt.env.deleted
 class PromptEnvDeletedBody(TinyModel):
-    deleted_env: _Environment
+    deleted_env: TinyEnvironment
 
 
 class PromptEnvDeletedCallback(CallbackResponse[PromptEnvDeletedEventType]):
@@ -152,7 +152,7 @@ class PromptEnvDeletedCallback(CallbackResponse[PromptEnvDeletedEventType]):
 
 # prompt.env.updated
 class PromptEnvUpdateBody(TinyModel):
-    updated_env: _Environment
+    updated_env: TinyEnvironment
 
 
 class PromptEnvUpdateCallback(CallbackResponse[PromptEnvUpdateEventType]):
@@ -165,7 +165,7 @@ class PromptEnvUpdateCallback(CallbackResponse[PromptEnvUpdateEventType]):
 class PromptEnvAssignChangedBody(TinyModel):
     prompt_version: _PromptVersion
 
-    env: _Environment
+    env: TinyEnvironment
 
     change_type: Literal['assign', 'unassign']
 
@@ -180,7 +180,7 @@ class PromptEnvAssignChangedCallback(CallbackResponse[PromptEnvAssignChangedEven
 
 # prompt.tag.deleted
 class PromptTagDeletedBody(TinyModel):
-    deleted_tag: _Tag
+    deleted_tag: TinyTag
 
 
 class PromptTagDeletedCallback(CallbackResponse[PromptTagDeletedEventType]):
@@ -191,7 +191,7 @@ class PromptTagDeletedCallback(CallbackResponse[PromptTagDeletedEventType]):
 
 # prompt.tag.updated
 class PromptTagUpdatedBody(TinyModel):
-    updated_tag: _Tag
+    updated_tag: TinyTag
 
 
 class PromptTagUpdatedCallback(CallbackResponse[PromptTagUpdatedEventType]):
@@ -204,7 +204,7 @@ class PromptTagUpdatedCallback(CallbackResponse[PromptTagUpdatedEventType]):
 class PromptTagAssignChangedBody(TinyModel):
     id_prompt: int
 
-    tag: _Tag
+    tag: TinyTag
 
     change_type: Literal['assign', 'unassign']
 

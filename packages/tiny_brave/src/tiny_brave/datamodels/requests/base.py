@@ -49,6 +49,7 @@ class BaseSearchRequest(TinyModel):
         return value
 
     @model_validator(mode='before')
+    @classmethod
     def sanitize(cls, values: dict) -> dict:
         for name, field in cls.model_fields.items():
             if name not in values:

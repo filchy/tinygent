@@ -14,7 +14,7 @@ class _Prompt(TinyModel):
     updated_at: datetime
 
     # adds on
-    tags: list[_Tag] = []
+    tags: list[TinyTag] = []
     versions: list[_PromptVersion] = []
 
 
@@ -29,8 +29,8 @@ class _Folder(TinyModel):
     updated_at: datetime
 
     # adds on
-    tags: list[_Tag] = []
-    environments: list[_Environment] = []
+    tags: list[TinyTag] = []
+    environments: list[TinyEnvironment] = []
 
 
 class _FullFolder(_Folder):
@@ -50,10 +50,10 @@ class _PromptVersion(TinyModel):
     created_at: datetime
 
     # adds on
-    environments: list[_Environment] = []
+    environments: list[TinyEnvironment] = []
 
 
-class _Environment(TinyModel):
+class TinyEnvironment(TinyModel):
     # db fields
     id: int
     id_project: int
@@ -63,7 +63,7 @@ class _Environment(TinyModel):
     created_at: datetime
 
 
-class _Tag(TinyModel):
+class TinyTag(TinyModel):
     # db fields
     id: int
     id_project: int
@@ -78,5 +78,5 @@ class TinyPrompt(TinyModel):
     path: str
     content: str
     description: str | None = None
-    tags: list[str] = []
-    envs: list[str] = []
+    tags: list[TinyTag] = []
+    envs: list[TinyEnvironment] = []
